@@ -111,12 +111,13 @@ class ClientPicAccountTest extends TestCase
             ->callAction(TestAction::make('create')->table(), [
                 'name' => 'Rina Wijaya',
                 'email' => 'rina@tokosinar.example',
-                'whatsapp' => '081200001111',
+                'whatsapp' => "\u{202A}+62 812-0000-1111\u{202C}",
                 'is_active' => true,
             ])
             ->assertHasNoFormErrors();
 
         $pic = $client->pics()->sole();
+        $this->assertSame('+6281200001111', $pic->whatsapp);
 
         $this->assertTrue($pic->user->hasRole(Role::Client));
         Notification::assertSentTo($pic->user, PicInvitation::class);

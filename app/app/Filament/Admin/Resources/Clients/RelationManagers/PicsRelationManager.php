@@ -3,6 +3,7 @@
 namespace App\Filament\Admin\Resources\Clients\RelationManagers;
 
 use App\Models\Pic;
+use App\Support\PhoneNumber;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\EditAction;
@@ -47,6 +48,12 @@ class PicsRelationManager extends RelationManager
                 TextInput::make('whatsapp')
                     ->label('WhatsApp')
                     ->tel()
+                    ->telRegex(PhoneNumber::Pattern)
+                    ->placeholder('0812-3456-7890')
+                    ->helperText('Boleh ditempel dari WhatsApp; disimpan sebagai +62….')
+                    ->mutateStateForValidationUsing(fn (?string $state): ?string => PhoneNumber::normalize($state))
+                    ->mutateDehydratedStateUsing(fn (?string $state): ?string => PhoneNumber::normalize($state))
+                    ->validationMessages(['regex' => 'Nomor WhatsApp tidak valid. Contoh: 0812-3456-7890 atau +62 812-3456-7890.'])
                     ->maxLength(32),
                 Toggle::make('is_active')
                     ->label('Aktif')
