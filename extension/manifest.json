@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Yoga CRM Pelapor",
   "description": "Rekam langkah (klik, isi, pindah halaman) beserta screenshot, lalu kirim sebagai tiket ke portal proyek.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minimum_chrome_version": "116",
   "action": {
     "default_title": "Yoga CRM Pelapor",
@@ -22,15 +22,16 @@
     "unlimitedStorage",
     "identity",
     "scripting",
-    "tabs"
-  ],
-  "host_permissions": [
-    "<all_urls>"
+    "activeTab"
   ],
   "icons": {
     "16": "icons/icon-16.png",
     "32": "icons/icon-32.png",
     "48": "icons/icon-48.png",
     "128": "icons/icon-128.png"
-  }
+  },
+  "optional_host_permissions": [
+    "https://*/*",
+    "http://*/*"
+  ]
 }

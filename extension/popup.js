@@ -1,4 +1,4 @@
-import { api, connect, normaliseBaseUrl, saveSettings, settings } from './api.js';
+import { api, normaliseBaseUrl, saveSettings, settings } from './api.js';
 
 const view = document.getElementById('view');
 const message = document.getElementById('message');
@@ -26,16 +26,24 @@ function renderConnect(baseUrl = '') {
     <input id="base" placeholder="https://portal.contoh.com" value="${escape(baseUrl)}">
     <div class="row"><button class="primary" id="connect">Hubungkan akun</button></div>`;
   document.getElementById('connect').onclick = async (event) => {
-    event.target.disabled = true;
+    let url;
     try {
-      const url = normaliseBaseUrl(document.getElementById('base').value);
-      await saveSettings({ baseUrl: url });
-      await connect(url);
-      await render();
+      url = normaliseBaseUrl(document.getElementById('base').value);
     } catch (error) {
-      show(error.message.includes('did not approve') || error.message.includes('closed') ? 'Penghubungan dibatalkan.' : error.message);
-      event.target.disabled = false;
+      return show(error.message);
     }
+
+    // Must be the first await: Chrome only asks for permission during the click itself.
+    const granted = await chrome.permissions.request({ origins: [`${url}/*`] });
+    if (!granted) return show('Izinkan akses ke alamat portal agar ekstensi bisa terhubung.');
+
+    event.target.disabled = true;
+    show('Menunggu login di jendela portal…', 'ok');
+    await saveSettings({ baseUrl: url });
+    const result = await chrome.runtime.sendMessage({ type: 'connect', baseUrl: url });
+    if (result?.ok) return render();
+    show(result?.error ?? 'Gagal terhubung.');
+    event.target.disabled = false;
   };
 }
 
@@ -44,7 +52,7 @@ async function renderReady(user, baseUrl) {
     <p class="muted">Masuk sebagai <strong>${escape(user?.name)}</strong></p>
     <label for="project">Proyek</label>
     <select id="project"><option>Memuat…</option></select>
-    <p class="muted">Buka halaman aplikasi yang bermasalah, lalu klik Mulai rekam. Setiap klik dan isian dicatat dengan screenshot. Isian kata sandi disamarkan.</p>
+    <p class="muted">Buka halaman aplikasi yang bermasalah, lalu klik Mulai rekam. Chrome akan meminta izin untuk situs itu (sekali saja). Setiap klik dan isian dicatat dengan screenshot; kata sandi disamarkan.</p>
     <div class="row"><button class="primary" id="start" disabled>Mulai rekam</button></div>
     <div class="row"><button class="link" id="disconnect">Putuskan akun (${escape(new URL(baseUrl).host)})</button></div>`;
 
@@ -63,9 +71,14 @@ async function renderReady(user, baseUrl) {
     if (error.status === 401 || error.status === 403) return render();
   }
 
+  // activeTab lets the popup see the current tab's address; read it now so the click can ask permission right away.
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  const origin = /^https?:/.test(tab?.url ?? '') ? `${new URL(tab.url).origin}/*` : null;
+
   document.getElementById('start').onclick = async () => {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (!tab || !/^https?:/.test(tab.url ?? '')) return show('Buka dulu halaman web aplikasinya di tab ini.');
+    if (!origin) return show('Buka dulu halaman web aplikasinya di tab ini.');
+    const granted = await chrome.permissions.request({ origins: [origin] });
+    if (!granted) return show('Izinkan akses ke situs ini agar langkah bisa direkam.');
     const project = { id: select.value, name: select.selectedOptions[0].text };
     await saveSettings({ lastProjectId: project.id });
     await chrome.runtime.sendMessage({ type: 'start', tabId: tab.id, project });

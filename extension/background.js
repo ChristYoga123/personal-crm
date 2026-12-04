@@ -1,3 +1,5 @@
+import { connect } from './api.js';
+
 /**
  * Recording engine. Steps come from the content script (clicks, field changes) and from tab navigation; each step
  * gets a screenshot of the visible tab with the click marked, like Scribe. State lives in chrome.storage.local so a
@@ -14,6 +16,20 @@ const setRec = (rec) => chrome.storage.local.set({ rec });
 function updateBadge(rec) {
   chrome.action.setBadgeBackgroundColor({ color: '#dc2626' });
   chrome.action.setBadgeText({ text: rec?.active ? String(rec.steps.length) : '' });
+}
+
+const originPattern = (url) => {
+  try {
+    const { protocol, host } = new URL(url);
+    return /^https?:$/.test(protocol) ? `${protocol}//${host}/*` : null;
+  } catch {
+    return null;
+  }
+};
+
+async function canRecord(url) {
+  const pattern = originPattern(url ?? '');
+  return pattern !== null && chrome.permissions.contains({ origins: [pattern] });
 }
 
 async function injectRecorder(tabId) {
@@ -90,6 +106,14 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
         rec.technical.console_errors.push(String(message.text).slice(0, 1000));
         await setRec(rec);
       }
+    } else if (message.type === 'connect') {
+      try {
+        const user = await connect(message.baseUrl);
+        sendResponse({ ok: true, user });
+      } catch (error) {
+        sendResponse({ ok: false, error: /did not approve|closed|cancel/i.test(error.message) ? 'Penghubungan dibatalkan.' : error.message });
+      }
+      return;
     } else if (message.type === 'start') {
       const tab = await chrome.tabs.get(message.tabId);
       const rec = {
@@ -136,8 +160,18 @@ chrome.tabs.onUpdated.addListener(async (tabId, info, tab) => {
   const rec = await getRec();
   if (!rec?.active || rec.tabId !== tabId) return;
 
+  // Without permission for this site Chrome hides its URL and blocks recording; note it and wait for a known site.
+  if (!tab.url || !(await canRecord(tab.url))) {
+    if (rec.lastUrl !== null) {
+      rec.lastUrl = null;
+      await setRec(rec);
+      addStep(tabId, { action: 'Pindah ke situs lain (tidak direkam)', url: null });
+    }
+    return;
+  }
+
   await injectRecorder(tabId);
-  if (tab.url && tab.url !== rec.lastUrl) {
+  if (tab.url !== rec.lastUrl) {
     rec.lastUrl = tab.url;
     await setRec(rec);
     addStep(tabId, { action: `Buka halaman “${tab.title || tab.url}”`, url: tab.url });
