@@ -3,9 +3,8 @@
 namespace App\Models;
 
 use App\Enums\Role;
+use App\Notifications\PicInvitation;
 use Database\Factories\PicFactory;
-use Filament\Auth\Notifications\ResetPassword;
-use Filament\Facades\Filament;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUlids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,7 +13,6 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
@@ -68,13 +66,7 @@ class Pic extends Model
      */
     public function sendInvitation(): void
     {
-        $user = $this->user;
-        $token = Password::broker()->createToken($user);
-
-        $notification = new ResetPassword($token);
-        $notification->url = Filament::getPanel('client')->getResetPasswordUrl($token, $user);
-
-        $user->notify($notification);
+        $this->user->notify(new PicInvitation($this));
     }
 
     /**

@@ -8,10 +8,10 @@ use App\Filament\Admin\Resources\Clients\RelationManagers\PicsRelationManager;
 use App\Models\Client;
 use App\Models\Pic;
 use App\Models\User;
+use App\Notifications\PicInvitation;
 use Database\Seeders\RoleSeeder;
 use Database\Seeders\SuperAdminSeeder;
 use Filament\Actions\Testing\TestAction;
-use Filament\Auth\Notifications\ResetPassword;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -119,6 +119,6 @@ class ClientPicAccountTest extends TestCase
         $pic = $client->pics()->sole();
 
         $this->assertTrue($pic->user->hasRole(Role::Client));
-        Notification::assertSentTo($pic->user, ResetPassword::class);
+        Notification::assertSentTo($pic->user, PicInvitation::class);
     }
 }

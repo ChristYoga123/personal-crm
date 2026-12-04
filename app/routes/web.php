@@ -2,11 +2,14 @@
 
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\ExtensionConnectController;
+use App\Http\Controllers\InvitationController;
 use App\Http\Controllers\VerificationController;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/client');
+
+Route::get('/undangan/{user}', [InvitationController::class, 'accept'])->middleware(['signed', 'throttle:20,1'])->name('invitation.accept');
 
 Route::get('/privasi', fn () => view('privacy', ['business' => Setting::get(Setting::BusinessProfile)]))->name('privacy');
 

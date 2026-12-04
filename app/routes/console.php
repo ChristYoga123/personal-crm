@@ -25,3 +25,9 @@ Artisan::command('tickets:auto-close', function () {
 })->purpose('Tutup tiket yang menunggu konfirmasi/info klien melewati batas waktu');
 
 Schedule::command('tickets:auto-close')->everyFiveMinutes();
+
+/*
+ * Shared hosting has no supervisor: cron runs schedule:run every minute, which drains the queue (invitation emails, …)
+ * and stops, so no worker is left running.
+ */
+Schedule::command('queue:work --stop-when-empty --tries=3 --max-time=50')->everyMinute()->withoutOverlapping();
