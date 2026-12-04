@@ -5,9 +5,7 @@ use App\Http\Controllers\ExtensionConnectController;
 use App\Http\Controllers\VerificationController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
-});
+Route::redirect('/', '/client');
 
 Route::get('/documents/bast/{bast}', [DocumentController::class, 'bast'])->name('documents.bast');
 Route::get('/documents/invoice/{invoice}', [DocumentController::class, 'invoice'])->name('documents.invoice');
