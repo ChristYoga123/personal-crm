@@ -3,9 +3,12 @@
 use App\Http\Controllers\DocumentController;
 use App\Http\Controllers\ExtensionConnectController;
 use App\Http\Controllers\VerificationController;
+use App\Models\Setting;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/client');
+
+Route::get('/privasi', fn () => view('privacy', ['business' => Setting::get(Setting::BusinessProfile)]))->name('privacy');
 
 Route::get('/documents/bast/{bast}', [DocumentController::class, 'bast'])->name('documents.bast');
 Route::get('/documents/invoice/{invoice}', [DocumentController::class, 'invoice'])->name('documents.invoice');
