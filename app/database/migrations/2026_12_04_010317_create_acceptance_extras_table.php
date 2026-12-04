@@ -18,7 +18,7 @@ return new class extends Migration
             $table->text('client_note')->nullable();
             $table->timestamp('client_noted_at')->nullable();
             $table->timestamps();
-            $table->unique(['acceptance_submission_id', 'forum_thread_id']);
+            $table->unique(['acceptance_submission_id', 'forum_thread_id'], 'acceptance_extras_submission_thread_unique');
         });
     }
 

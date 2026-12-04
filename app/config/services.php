@@ -43,4 +43,14 @@ return [
         'ids' => array_values(array_filter(array_map('trim', explode(',', (string) env('EXTENSION_IDS', ''))))),
     ],
 
+    /*
+     * PRD assistant (M11): any OpenAI-compatible Chat Completions API with tool calling. Empty key hides the feature.
+     */
+    'ai' => [
+        'url' => env('AI_API_URL'),
+        'key' => env('AI_API_KEY'),
+        'model' => env('AI_MODEL'),
+        'timeout' => (int) env('AI_TIMEOUT', 120),
+    ],
+
 ];
