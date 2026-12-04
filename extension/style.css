@@ -1,0 +1,19 @@
+* { box-sizing: border-box; }
+body { font: 13px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #111827; margin: 0; background: #fff; }
+h1 { font-size: 15px; margin: 0 0 8px; }
+h2 { font-size: 13px; margin: 16px 0 6px; }
+label { display: block; font-weight: 600; margin: 10px 0 4px; }
+input, select, textarea { width: 100%; border: 1px solid #d1d5db; border-radius: 8px; padding: 8px 10px; font: inherit; }
+textarea { resize: vertical; }
+button { border: 0; border-radius: 8px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; background: #e5e7eb; color: #111827; }
+button.primary { background: #111827; color: #fff; }
+button.danger { background: #fee2e2; color: #b91c1c; }
+button:disabled { opacity: .5; cursor: default; }
+.row { display: flex; gap: 8px; margin-top: 12px; }
+.row > * { flex: 1; }
+.muted { color: #6b7280; }
+.error { background: #fef2f2; color: #b91c1c; border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+.ok { background: #ecfdf5; color: #047857; border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+.link { background: none; padding: 0; color: #6b7280; font-weight: 400; text-decoration: underline; }
+.rec { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #dc2626; margin-right: 6px; animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: .3; } }
