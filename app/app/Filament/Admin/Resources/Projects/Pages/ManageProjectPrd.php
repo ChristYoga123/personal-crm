@@ -166,8 +166,8 @@ class ManageProjectPrd extends Page
                     ->icon(Heroicon::OutlinedArrowDownTray)
                     ->visible(fn (): bool => $this->getVersion()->isEditable())
                     ->modalHeading('Impor PRD dari CSV')
-                    ->modalDescription('Digabung ke draf ini: fitur, variabel, dan nilai dicocokkan dari namanya. Yang sudah ada diperbarui, yang baru ditambahkan, tidak ada yang dihapus.')
-                    ->modalSubmitActionLabel('Impor')
+                    ->modalDescription('Isi draf ini diganti persis seperti CSV: item yang ada di CSV diperbarui atau ditambahkan, item yang tidak ada di CSV dihapus. Ekspor dulu bila ingin menyimpan cadangan.')
+                    ->modalSubmitActionLabel('Ganti isi PRD')
                     ->schema([
                         FileUpload::make('file')
                             ->label('File CSV')
@@ -197,7 +197,7 @@ class ManageProjectPrd extends Page
 
                         Notification::make()
                             ->title('CSV diimpor')
-                            ->body("{$counts['features']} fitur, {$counts['variables']} variabel, {$counts['values']} nilai, {$counts['scope']} lingkup, {$counts['nfrs']} NFR ditambah/diperbarui.")
+                            ->body("Ditambah/diperbarui: {$counts['features']} fitur, {$counts['variables']} variabel, {$counts['values']} nilai, {$counts['scope']} lingkup, {$counts['nfrs']} NFR. Dihapus: {$counts['deleted']} item.")
                             ->success()
                             ->send();
                     }),

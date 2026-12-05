@@ -17,6 +17,12 @@ Header wajib persis seperti ini, pemisah koma, teks yang mengandung koma atau ba
 {{header}}
 ```
 
+CSV ini menjadi **isi lengkap PRD**: saat diimpor, item yang tidak ada di CSV akan dihapus. Jadi selalu tulis seluruh PRD, bukan hanya bagian yang berubah.
+
+Kolom `no` adalah nomor urut item di PRD yang sudah ada: fitur `1`, variabel `1.2` (fitur 1, variabel ke-2), nilai `1.2.3`, lingkup dan NFR `1`, `2`, …
+- Saat **menyusun PRD baru**, biarkan kolom `no` kosong.
+- Saat **merevisi CSV hasil ekspor**, jangan ubah nomor yang sudah ada, supaya komentar dan pertanyaan klien tetap menempel ke item yang sama (meskipun namanya diganti). Item tambahan ditulis tanpa nomor.
+
 Kolom `jenis` menentukan kolom mana yang dipakai:
 
 | jenis | Kolom wajib | Kolom opsional |
