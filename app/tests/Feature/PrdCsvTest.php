@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\BriefItemKind;
 use App\Enums\ScopeItemType;
 use App\Filament\Admin\Resources\Projects\Pages\EditProject;
+use App\Filament\Admin\Resources\Projects\Pages\ManageProjectPrd;
 use App\Filament\Admin\Resources\Projects\RelationManagers\BriefsRelationManager;
 use App\Models\Brief;
 use App\Models\Project;
@@ -129,5 +130,37 @@ class PrdCsvTest extends TestCase
 
         Livewire::test(BriefsRelationManager::class, ['ownerRecord' => $this->project, 'pageClass' => EditProject::class])
             ->assertSee('Salin semua rapat (Markdown)');
+    }
+
+    public function test_bulk_delete_removes_checked_features_variables_scope_and_nfrs(): void
+    {
+        $this->actingAs(User::query()->where('email', 'superadmin@gmail.com')->firstOrFail());
+        Filament::setCurrentPanel('admin');
+        $version = $this->project->currentPrdVersion();
+        PrdCsv::import($version, implode(',', PrdCsv::Columns)."\n"
+            ."nilai,Login,,Salah sandi,,3x,Kunci,,,,,\n"
+            ."nilai,Login,,Metode,,Google,,,Tidak perlu,,,\n"
+            ."fitur,Laporan,,,,,,,,,,\n"
+            ."fitur,Ekspor,,,,,,,,,,\n"
+            ."lingkup,,Mobile,,,,,,,fase_berikutnya,,\n"
+            ."nfr,,Cepat,,,,,,,Performa,< 2 dtk,\n");
+
+        $login = $version->prdFeatures()->where('title', 'Login')->sole();
+        $laporan = $version->prdFeatures()->where('title', 'Laporan')->sole();
+
+        Livewire::test(ManageProjectPrd::class, ['record' => $this->project->getKey()])
+            ->callAction('bulkDelete', [
+                'feature_ids' => [$laporan->getKey()],
+                'variable_ids' => [$login->prdVariables()->where('name', 'Metode')->sole()->getKey()],
+                'scope_item_ids' => $version->prdScopeItems()->pluck('id')->all(),
+                'nfr_ids' => $version->prdNfrs()->pluck('id')->all(),
+            ])
+            ->assertHasNoActionErrors()
+            ->assertNotified('4 item dihapus');
+
+        $this->assertSame(['Login', 'Ekspor'], $version->prdFeatures()->orderBy('position')->pluck('title')->all());
+        $this->assertSame([1, 2], $version->prdFeatures()->orderBy('position')->pluck('position')->all());
+        $this->assertSame(['Salah sandi'], $login->prdVariables()->pluck('name')->all());
+        $this->assertSame(0, $version->prdScopeItems()->count() + $version->prdNfrs()->count());
     }
 }

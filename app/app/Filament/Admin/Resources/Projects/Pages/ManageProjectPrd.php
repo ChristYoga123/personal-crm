@@ -13,6 +13,7 @@ use App\Filament\Concerns\KeepsSubNavigationOrder;
 use App\Models\BriefItem;
 use App\Models\PrdFeature;
 use App\Models\PrdValue;
+use App\Models\PrdVariable;
 use App\Models\PrdVersion;
 use App\Models\Project;
 use App\Services\PrdCsv;
@@ -202,6 +203,65 @@ class ManageProjectPrd extends Page
                 ->icon(Heroicon::OutlinedTableCells)
                 ->color('gray')
                 ->button(),
+            Action::make('bulkDelete')
+                ->label('Hapus massal')
+                ->icon(Heroicon::OutlinedTrash)
+                ->color('danger')
+                ->visible(fn (): bool => $this->getVersion()->isEditable())
+                ->fillForm(function (): array {
+                    $this->saveCurrentForm();
+
+                    return [];
+                })
+                ->modalHeading('Hapus massal isi PRD')
+                ->modalDescription('Centang yang ingin dihapus dari draf ini. Menghapus fitur ikut menghapus variabel dan nilainya; menghapus variabel ikut menghapus nilainya.')
+                ->modalSubmitActionLabel('Hapus yang dicentang')
+                ->modalWidth('3xl')
+                ->schema([
+                    CheckboxList::make('feature_ids')
+                        ->label('Fitur')
+                        ->options(fn (): array => $this->getVersion()->prdFeatures()->orderBy('position')->pluck('title', 'id')->all())
+                        ->bulkToggleable()
+                        ->columns(2),
+                    CheckboxList::make('variable_ids')
+                        ->label('Variabel')
+                        ->options(fn (): array => PrdVariable::query()
+                            ->whereIn('prd_feature_id', $this->getVersion()->prdFeatures()->select('id'))
+                            ->with('prdFeature')
+                            ->get()
+                            ->sortBy(fn (PrdVariable $variable): array => [$variable->prdFeature->position, $variable->position])
+                            ->mapWithKeys(fn (PrdVariable $variable): array => [$variable->getKey() => $variable->prdFeature->title.' › '.$variable->name])
+                            ->all())
+                        ->bulkToggleable()
+                        ->columns(2),
+                    CheckboxList::make('scope_item_ids')
+                        ->label('Di luar lingkup')
+                        ->options(fn (): array => $this->getVersion()->prdScopeItems()->orderBy('position')->pluck('text', 'id')->map(fn (string $text): string => str($text)->limit(80)->toString())->all())
+                        ->bulkToggleable(),
+                    CheckboxList::make('nfr_ids')
+                        ->label('NFR')
+                        ->options(fn (): array => $this->getVersion()->prdNfrs()->orderBy('position')->get()->mapWithKeys(fn ($nfr): array => [$nfr->getKey() => "[{$nfr->category}] ".str($nfr->statement)->limit(70)])->all())
+                        ->bulkToggleable(),
+                ])
+                ->action(function (array $data): void {
+                    $version = $this->getVersion();
+                    $deleted = 0;
+
+                    DB::transaction(function () use ($version, $data, &$deleted): void {
+                        $featureIds = $version->prdFeatures()->whereIn('id', $data['feature_ids'] ?? [])->pluck('id');
+                        $deleted += PrdVariable::query()->whereIn('id', $data['variable_ids'] ?? [])->whereIn('prd_feature_id', $version->prdFeatures()->select('id'))->whereNotIn('prd_feature_id', $featureIds)->get()->each->delete()->count();
+                        $deleted += $version->prdFeatures()->whereIn('id', $featureIds)->get()->each->delete()->count();
+                        $deleted += $version->prdScopeItems()->whereIn('id', $data['scope_item_ids'] ?? [])->get()->each->delete()->count();
+                        $deleted += $version->prdNfrs()->whereIn('id', $data['nfr_ids'] ?? [])->get()->each->delete()->count();
+
+                        $this->renumber($version);
+                        $version->refreshDerivedState();
+                    });
+
+                    $this->fillForm();
+
+                    Notification::make()->title("{$deleted} item dihapus")->success()->send();
+                }),
             Action::make('importFromBrief')
                 ->label('Impor dari brief')
                 ->fillForm(function (): array {
@@ -620,6 +680,20 @@ class ManageProjectPrd extends Page
     /**
      * Persist the form into the current draft. Actions call this first so unsaved edits are kept.
      */
+    /**
+     * Close the gaps bulk deletion leaves in the order columns.
+     */
+    private function renumber(PrdVersion $version): void
+    {
+        foreach ([$version->prdFeatures(), $version->prdScopeItems(), $version->prdNfrs()] as $relation) {
+            $relation->orderBy('position')->get()->values()->each(fn ($item, int $index) => $item->updateQuietly(['position' => $index + 1]));
+        }
+
+        foreach ($version->prdFeatures()->with('prdVariables')->get() as $feature) {
+            $feature->prdVariables->sortBy('position')->values()->each(fn (PrdVariable $variable, int $index) => $variable->updateQuietly(['position' => $index + 1]));
+        }
+    }
+
     private function saveCurrentForm(): void
     {
         $version = $this->getVersion();
