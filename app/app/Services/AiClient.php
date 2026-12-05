@@ -35,8 +35,12 @@ class AiClient
                     'tools' => $tools === [] ? null : $tools,
                     'temperature' => 0.3,
                 ], fn (mixed $value): bool => $value !== null));
-        } catch (ConnectionException) {
-            throw new AiException('Tidak bisa menghubungi layanan AI. Coba lagi sebentar lagi.');
+        } catch (ConnectionException $exception) {
+            $timeout = (int) config('services.ai.timeout', 120);
+
+            throw new AiException(str_contains($exception->getMessage(), 'timed out')
+                ? "Layanan AI tidak selesai menjawab dalam {$timeout} detik. Naikkan AI_TIMEOUT atau pakai model yang lebih cepat."
+                : 'Tidak bisa menghubungi layanan AI di '.config('services.ai.url').': '.str($exception->getMessage())->limit(200));
         }
 
         if ($response->failed()) {
