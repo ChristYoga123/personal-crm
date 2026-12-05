@@ -4,7 +4,12 @@
         $messages = $this->getMessages();
         $pending = $this->pendingCount();
         $editable = $version->isEditable();
+        $thinking = $this->isThinking();
     @endphp
+
+    @if ($thinking)
+        <div wire:poll.3s="checkAnswer" class="hidden"></div>
+    @endif
 
     <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm dark:border-white/10 dark:bg-white/5">
         <div class="text-gray-600 dark:text-gray-300">
@@ -73,7 +78,7 @@
             </x-filament::section>
         @endforelse
 
-        <div wire:loading.flex wire:target="send, startFromNotes" class="items-center gap-2 text-sm text-gray-500">
+        <div @class(['items-center gap-2 text-sm text-gray-500', 'flex' => $thinking]) @unless ($thinking) wire:loading.flex wire:target="send, startFromNotes" @endunless>
             <x-filament::loading-indicator class="size-4" /> Asisten sedang berpikir…
         </div>
     </div>
@@ -90,7 +95,7 @@
             @error('draft') <p class="text-sm text-danger-600">{{ $message }}</p> @enderror
             <div class="flex items-center justify-between gap-2">
                 <span class="text-xs text-gray-500">Ctrl/⌘ + Enter untuk kirim. Isi catatan rapat & PRD dikirim ke layanan AI yang dikonfigurasi.</span>
-                <x-filament::button type="submit" icon="heroicon-o-paper-airplane" wire:loading.attr="disabled" wire:target="send, startFromNotes">Kirim</x-filament::button>
+                <x-filament::button type="submit" icon="heroicon-o-paper-airplane" wire:loading.attr="disabled" wire:target="send, startFromNotes" :disabled="$thinking">Kirim</x-filament::button>
             </div>
         </form>
     @endif

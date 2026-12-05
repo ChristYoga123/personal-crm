@@ -3,9 +3,9 @@
 namespace App\Filament\Admin\Resources\Projects\Pages;
 
 use App\Enums\PrdAiProposalStatus;
-use App\Exceptions\AiException;
 use App\Filament\Admin\Resources\Projects\ProjectResource;
 use App\Filament\Concerns\KeepsSubNavigationOrder;
+use App\Jobs\AnswerPrdChat;
 use App\Models\PrdAiMessage;
 use App\Models\PrdAiProposal;
 use App\Models\PrdVersion;
@@ -21,6 +21,7 @@ use Filament\Resources\Pages\Page;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -98,15 +99,44 @@ class ProjectPrdAssistant extends Page
     {
         $this->validate(['draft' => ['required', 'string', 'max:20000']], ['draft.required' => 'Tulis pesan dulu.']);
 
-        @set_time_limit(300);
+        if ($this->isThinking()) {
+            Notification::make()->title('Tunggu asisten selesai menjawab dulu.')->warning()->send();
+
+            return;
+        }
+
+        $versionId = (string) $this->getVersion()->getKey();
 
         try {
-            $assistant->send($this->getVersion(), $this->currentUser(), trim($this->draft));
-            $this->draft = '';
-        } catch (AiException $exception) {
-            Notification::make()->title('Asisten AI gagal menjawab')->body($exception->getMessage())->danger()->send();
+            $assistant->ask($this->getVersion(), $this->currentUser(), trim($this->draft));
         } catch (ValidationException $exception) {
             Notification::make()->title(collect($exception->errors())->flatten()->first())->danger()->send();
+
+            return;
+        }
+
+        $this->draft = '';
+        Cache::forget(PrdAssistant::errorKey($versionId));
+        Cache::put(PrdAssistant::busyKey($versionId), true, now()->addMinutes(15));
+        AnswerPrdChat::dispatch($versionId);
+
+        $this->checkAnswer();
+    }
+
+    /**
+     * Whether a queued answer is still on its way; the view polls while it is.
+     */
+    public function isThinking(): bool
+    {
+        return Cache::has(PrdAssistant::busyKey((string) $this->getVersion()->getKey()));
+    }
+
+    public function checkAnswer(): void
+    {
+        $error = Cache::pull(PrdAssistant::errorKey((string) $this->getVersion()->getKey()));
+
+        if (filled($error)) {
+            Notification::make()->title('Asisten AI gagal menjawab')->body($error)->danger()->send();
         }
     }
 

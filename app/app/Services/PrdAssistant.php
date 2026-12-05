@@ -62,20 +62,53 @@ TEXT;
      */
     public function send(PrdVersion $version, User $admin, string $text): Collection
     {
+        $question = $this->ask($version, $admin, $text);
+        $countBefore = PrdAiMessage::query()->where('prd_version_id', $version->getKey())->count();
+
+        try {
+            return collect([$question])->merge($this->respond($version));
+        } catch (AiException $exception) {
+            if (PrdAiMessage::query()->where('prd_version_id', $version->getKey())->count() === $countBefore) {
+                $question->delete();
+            }
+
+            throw $exception;
+        }
+    }
+
+    /**
+     * Store the admin's message without answering it yet; {@see respond()} answers, usually from a queued job.
+     */
+    public function ask(PrdVersion $version, User $admin, string $text): PrdAiMessage
+    {
         throw_unless($version->isEditable(), ValidationException::withMessages(['message' => 'Asisten hanya bekerja pada PRD draf. Buat revisi PRD dulu.']));
 
-        $created = collect([$this->store($version, 'user', $text, ['role' => 'user', 'content' => $text], $admin)]);
+        return $this->store($version, 'user', $text, ['role' => 'user', 'content' => $text], $admin);
+    }
+
+    public static function busyKey(string $prdVersionId): string
+    {
+        return "prd-ai:busy:{$prdVersionId}";
+    }
+
+    public static function errorKey(string $prdVersionId): string
+    {
+        return "prd-ai:error:{$prdVersionId}";
+    }
+
+    /**
+     * Answer the conversation as it stands, proposing changes through tools.
+     *
+     * @return Collection<int, PrdAiMessage> the messages created
+     */
+    public function respond(PrdVersion $version): Collection
+    {
+        throw_unless($version->isEditable(), ValidationException::withMessages(['message' => 'Asisten hanya bekerja pada PRD draf. Buat revisi PRD dulu.']));
+
+        $created = collect();
 
         for ($round = 0; $round < self::MaxToolRounds; $round++) {
-            try {
-                $result = $this->client->chat($this->messagesFor($version), self::tools());
-            } catch (AiException $exception) {
-                if ($round === 0) {
-                    $created->first()->delete();
-                }
-
-                throw $exception;
-            }
+            $result = $this->client->chat($this->messagesFor($version), self::tools());
             $reply = $result['message'];
             $toolCalls = array_values(array_filter((array) ($reply['tool_calls'] ?? []), 'is_array'));
 

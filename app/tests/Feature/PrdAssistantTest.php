@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Enums\PrdAiProposalStatus;
 use App\Exceptions\AiException;
 use App\Filament\Admin\Resources\Projects\Pages\ProjectPrdAssistant;
+use App\Jobs\AnswerPrdChat;
 use App\Models\Brief;
 use App\Models\PrdAiProposal;
 use App\Models\Project;
@@ -16,6 +17,7 @@ use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -232,5 +234,24 @@ class PrdAssistantTest extends TestCase
 
         $page->call('applyProposal', PrdAiProposal::query()->sole()->getKey())->assertSee('Diterapkan');
         $this->assertSame('Login', $this->project->currentPrdVersion()->prdFeatures()->sole()->title);
+    }
+
+    public function test_sending_answers_in_the_background_so_the_request_returns_at_once(): void
+    {
+        Queue::fake();
+        $this->actingAs($this->admin);
+        Filament::setCurrentPanel('admin');
+
+        $page = Livewire::test(ProjectPrdAssistant::class, ['record' => $this->project->getKey()])
+            ->set('draft', 'Ada fitur login.')
+            ->call('send')
+            ->assertSet('draft', '')
+            ->assertSee('Ada fitur login.')
+            ->assertSee('Asisten sedang berpikir');
+
+        Queue::assertPushed(AnswerPrdChat::class);
+        Http::assertNothingSent();
+
+        $page->set('draft', 'Satu lagi.')->call('send')->assertNotified('Tunggu asisten selesai menjawab dulu.');
     }
 }
