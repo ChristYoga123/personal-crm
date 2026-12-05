@@ -4,6 +4,8 @@ namespace App\Filament\Admin\Resources\Projects\RelationManagers;
 
 use App\Enums\BriefItemKind;
 use App\Models\Brief;
+use App\Services\PrdCsv;
+use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
@@ -16,9 +18,11 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
+use Filament\Support\Icons\Heroicon;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Js;
 
 class BriefsRelationManager extends RelationManager
 {
@@ -94,6 +98,14 @@ class BriefsRelationManager extends RelationManager
                     ->label('Dibuat oleh'),
             ])
             ->headerActions([
+                Action::make('copyMeetingNotes')
+                    ->label('Salin semua rapat (Markdown)')
+                    ->icon(Heroicon::OutlinedClipboardDocument)
+                    ->color('gray')
+                    ->tooltip('Semua catatan rapat + instruksi format CSV PRD, untuk ditempel ke AI')
+                    ->alpineClickHandler(fn (): string => 'navigator.clipboard.writeText('.Js::from(PrdCsv::meetingNotesMarkdown($this->getOwnerRecord())).')'
+                        .'.then(() => new FilamentNotification().title(\'Catatan rapat tersalin\').body(\'Tempel ke AI, lalu impor CSV hasilnya di tab PRD.\').success().send())'
+                        .'.catch(() => new FilamentNotification().title(\'Gagal menyalin ke clipboard\').danger().send())'),
                 CreateAction::make()
                     ->label('Tambah brief')
                     ->mutateDataUsing(fn (array $data): array => [...$data, 'created_by' => auth()->id()]),

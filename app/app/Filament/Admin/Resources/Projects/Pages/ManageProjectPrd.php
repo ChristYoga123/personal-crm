@@ -2,22 +2,26 @@
 
 namespace App\Filament\Admin\Resources\Projects\Pages;
 
-use App\Models\PrdFeature;
-use App\Support\AiPrompt;
-use App\Filament\Actions\CopyPromptAction;
-use App\Enums\PaymentTermType;
 use App\Enums\BriefItemKind;
 use App\Enums\ClientQuestionStatus;
+use App\Enums\PaymentTermType;
 use App\Enums\PrdVersionStatus;
 use App\Enums\ScopeItemType;
+use App\Filament\Actions\CopyPromptAction;
 use App\Filament\Admin\Resources\Projects\ProjectResource;
+use App\Filament\Concerns\KeepsSubNavigationOrder;
 use App\Models\BriefItem;
+use App\Models\PrdFeature;
 use App\Models\PrdValue;
 use App\Models\PrdVersion;
 use App\Models\Project;
+use App\Services\PrdCsv;
+use App\Support\AiPrompt;
 use BackedEnum;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\CheckboxList;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Repeater;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TagsInput;
@@ -38,7 +42,9 @@ use Filament\Support\Icons\Heroicon;
 use Illuminate\Contracts\Support\Htmlable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\HtmlString;
+use Illuminate\Validation\ValidationException;
 
 /**
  * @property-read Schema $form
@@ -46,9 +52,8 @@ use Illuminate\Support\HtmlString;
  */
 class ManageProjectPrd extends Page
 {
-    use \App\Filament\Concerns\KeepsSubNavigationOrder;
-
     use InteractsWithRecord;
+    use KeepsSubNavigationOrder;
 
     protected static string $resource = ProjectResource::class;
 
@@ -137,6 +142,66 @@ class ManageProjectPrd extends Page
             CopyPromptAction::make('copyPrompts', fn (): array => $this->getVersion()->prdFeatures()->orderBy('position')->get()
                 ->map(fn (PrdFeature $feature): array => ['title' => $feature->title, 'prompt' => AiPrompt::forFeature($feature)])
                 ->all()),
+            ActionGroup::make([
+                Action::make('exportCsv')
+                    ->label('Ekspor CSV')
+                    ->icon(Heroicon::OutlinedArrowUpTray)
+                    ->action(fn () => response()->streamDownload(
+                        function (): void {
+                            echo PrdCsv::export($this->getVersion());
+                        },
+                        str($this->record->name)->slug().'-prd-'.$this->getVersion()->label.'.csv',
+                        ['Content-Type' => 'text/csv; charset=UTF-8'],
+                    )),
+                Action::make('importCsv')
+                    ->label('Impor CSV')
+                    ->icon(Heroicon::OutlinedArrowDownTray)
+                    ->visible(fn (): bool => $this->getVersion()->isEditable())
+                    ->modalHeading('Impor PRD dari CSV')
+                    ->modalDescription('Digabung ke draf ini: fitur, variabel, dan nilai dicocokkan dari namanya. Yang sudah ada diperbarui, yang baru ditambahkan, tidak ada yang dihapus.')
+                    ->modalSubmitActionLabel('Impor')
+                    ->schema([
+                        FileUpload::make('file')
+                            ->label('File CSV')
+                            ->disk('local')
+                            ->directory('prd-imports')
+                            ->visibility('private')
+                            ->acceptedFileTypes(['text/csv', 'text/plain', 'application/vnd.ms-excel', '.csv'])
+                            ->maxSize(2048)
+                            ->required(),
+                    ])
+                    ->action(function (array $data, Action $action): void {
+                        $this->saveCurrentForm();
+                        $disk = Storage::disk('local');
+
+                        try {
+                            $counts = PrdCsv::import($this->getVersion(), (string) $disk->get($data['file']));
+                        } catch (ValidationException $exception) {
+                            Notification::make()->title('CSV tidak bisa diimpor')->body(implode("\n", collect($exception->errors())->flatten()->all()))->danger()->persistent()->send();
+                            $action->halt();
+
+                            return;
+                        } finally {
+                            $disk->delete($data['file']);
+                        }
+
+                        $this->fillForm();
+
+                        Notification::make()
+                            ->title('CSV diimpor')
+                            ->body("{$counts['features']} fitur, {$counts['variables']} variabel, {$counts['values']} nilai, {$counts['scope']} lingkup, {$counts['nfrs']} NFR ditambah/diperbarui.")
+                            ->success()
+                            ->send();
+                    }),
+                Action::make('downloadCsvTemplate')
+                    ->label('Unduh template CSV')
+                    ->icon(Heroicon::OutlinedDocumentText)
+                    ->action(fn () => response()->download(PrdCsv::templatePath(), 'template-prd.csv', ['Content-Type' => 'text/csv; charset=UTF-8'])),
+            ])
+                ->label('CSV')
+                ->icon(Heroicon::OutlinedTableCells)
+                ->color('gray')
+                ->button(),
             Action::make('importFromBrief')
                 ->label('Impor dari brief')
                 ->fillForm(function (): array {

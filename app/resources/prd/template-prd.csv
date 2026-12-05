@@ -1,0 +1,9 @@
+jenis,fitur,deskripsi,variabel,pertanyaan,nilai,keputusan,verifikasi,alasan_dikecualikan,kategori,ambang,cara_ukur
+fitur,Login,"Sebagai admin, saya ingin masuk dengan email dan kata sandi, supaya data hanya bisa diakses orang yang berhak.",,,,,,,,,
+variabel,Login,,Percobaan kata sandi salah,Bagaimana bila kata sandi salah berulang kali?,,,,,,,
+nilai,Login,,Percobaan kata sandi salah,,salah 1-2x,"Tampilkan pesan ""Email atau kata sandi salah"" dan sisa percobaan",Uji manual,,,,
+nilai,Login,,Percobaan kata sandi salah,,salah 3x,Akun dikunci 15 menit,Uji manual,,,,
+nilai,Login,,Percobaan kata sandi salah,,salah lebih dari 10x dalam sehari,,,,,,
+nilai,Login,,Metode masuk,Metode masuk apa saja yang didukung?,login dengan Google,,,Tidak dibutuhkan klien pada fase ini,,,
+lingkup,,Aplikasi mobile,,,,,,,fase_berikutnya,,
+nfr,,Halaman dashboard tampil cepat,,,,,,,Performa,< 2 detik pada 100 pengguna serentak,Uji beban dengan k6
