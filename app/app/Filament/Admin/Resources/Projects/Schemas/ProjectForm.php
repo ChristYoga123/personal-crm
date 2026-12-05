@@ -6,6 +6,7 @@ use App\Enums\DomainEnvironment;
 use App\Enums\PaymentTermType;
 use App\Enums\ProjectStatus;
 use Closure;
+use Filament\Forms\Components\Checkbox;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
@@ -67,6 +68,10 @@ class ProjectForm
                         DatePicker::make('end_date')
                             ->label('Selesai kerja')
                             ->afterOrEqual('start_date'),
+                        Checkbox::make('skip_prd_gate')
+                            ->label('PRD boleh difinalkan tanpa gerbang kelengkapan')
+                            ->helperText('Bila dicentang, PRD bisa diusulkan final walau masih ada variabel/nilai yang kurang atau belum diputuskan.')
+                            ->columnSpanFull(),
                     ]),
                 Section::make('PIC proyek')
                     ->description('Hanya PIC yang dicentang yang bisa melihat proyek ini di portal klien.')

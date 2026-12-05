@@ -92,6 +92,19 @@ class PrdApprovalTest extends TestCase
         $this->version->fresh()->proposeFinal();
     }
 
+    public function test_skipping_the_gate_lets_an_incomplete_prd_be_proposed_final(): void
+    {
+        $feature = $this->version->prdFeatures()->create(['title' => 'Laporan', 'position' => 99]);
+        $feature->prdVariables()->create(['name' => 'Periode', 'position' => 1])->prdValues()->create(['value_label' => 'tahunan', 'position' => 1]);
+        $this->version->refreshDerivedState();
+
+        $this->assertContains('1 nilai belum diputuskan.', $this->version->fresh()->finalBlockers());
+
+        $this->project->update(['skip_prd_gate' => true]);
+
+        $this->assertSame([], $this->version->fresh()->finalBlockers());
+    }
+
     public function test_admin_proposes_final_and_the_content_is_hashed(): void
     {
         $this->asAdmin();

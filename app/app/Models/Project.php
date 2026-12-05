@@ -2,20 +2,19 @@
 
 namespace App\Models;
 
-use App\Enums\ApprovalParty;
-use App\Enums\ForumProcessedAction;
-use App\Enums\BriefItemKind;
-use Illuminate\Support\Carbon;
-use Carbon\CarbonInterface;
-use App\Enums\TicketStatus;
-use App\Enums\InvoiceStatus;
 use App\Enums\AcceptanceStatus;
-use App\Enums\ForumThreadStatus;
+use App\Enums\ApprovalParty;
+use App\Enums\BriefItemKind;
 use App\Enums\ContractVersionStatus;
 use App\Enums\DescriptionSource;
+use App\Enums\ForumProcessedAction;
+use App\Enums\ForumThreadStatus;
+use App\Enums\InvoiceStatus;
 use App\Enums\PrdVersionStatus;
 use App\Enums\ProjectStatus;
 use App\Enums\TaskType;
+use App\Enums\TicketStatus;
+use Carbon\CarbonInterface;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -29,10 +28,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
-#[Fillable(['client_id', 'parent_project_id', 'name', 'code', 'status', 'contract_value', 'start_date', 'end_date', 'needs_price_review'])]
+#[Fillable(['client_id', 'parent_project_id', 'name', 'code', 'status', 'contract_value', 'start_date', 'end_date', 'needs_price_review', 'skip_prd_gate'])]
 class Project extends Model
 {
     /** @use HasFactory<ProjectFactory> */
@@ -51,6 +51,7 @@ class Project extends Model
             'start_date' => 'date',
             'end_date' => 'date',
             'needs_price_review' => 'boolean',
+            'skip_prd_gate' => 'boolean',
         ];
     }
 

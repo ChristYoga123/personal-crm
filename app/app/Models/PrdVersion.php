@@ -2,13 +2,12 @@
 
 namespace App\Models;
 
-use Illuminate\Support\Collection;
-use App\Enums\PaymentTermType;
 use App\Enums\ApprovalParty;
 use App\Enums\BriefItemKind;
 use App\Enums\ClientQuestionStatus;
 use App\Enums\ForumThreadLabel;
 use App\Enums\ForumThreadStatus;
+use App\Enums\PaymentTermType;
 use App\Enums\PrdFeatureStatus;
 use App\Enums\PrdVersionStatus;
 use App\Services\Sealing;
@@ -19,6 +18,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -454,14 +454,16 @@ class PrdVersion extends Model
             $blockers[] = 'Hanya versi yang sedang didiskusikan yang bisa diusulkan final.';
         }
 
-        $report = $this->completenessReport();
+        if (! $this->prd->project->skip_prd_gate) {
+            $report = $this->completenessReport();
 
-        foreach ($report['errors'] as $error) {
-            $blockers[] = $error;
-        }
+            foreach ($report['errors'] as $error) {
+                $blockers[] = $error;
+            }
 
-        if ($report['ambiguous'] !== []) {
-            $blockers[] = count($report['ambiguous']).' nilai belum diputuskan.';
+            if ($report['ambiguous'] !== []) {
+                $blockers[] = count($report['ambiguous']).' nilai belum diputuskan.';
+            }
         }
 
         foreach ($this->milestonePlanProblems() as $problem) {
