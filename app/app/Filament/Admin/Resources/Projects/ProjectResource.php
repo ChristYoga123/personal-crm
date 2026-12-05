@@ -11,7 +11,6 @@ use App\Filament\Admin\Resources\Projects\Pages\ProjectBoard;
 use App\Filament\Admin\Resources\Projects\Pages\ProjectContract;
 use App\Filament\Admin\Resources\Projects\Pages\ProjectDiscussion;
 use App\Filament\Admin\Resources\Projects\Pages\ProjectInvoices;
-use App\Filament\Admin\Resources\Projects\Pages\ProjectPrdAssistant;
 use App\Filament\Admin\Resources\Projects\Pages\ProjectRequests;
 use App\Filament\Admin\Resources\Projects\Pages\ProjectTickets;
 use App\Filament\Admin\Resources\Projects\RelationManagers\BriefsRelationManager;
@@ -58,7 +57,6 @@ class ProjectResource extends Resource
             EditProject::class,
             ManageProjectPrd::class,
             ProjectDiscussion::class,
-            ProjectPrdAssistant::class,
             ProjectContract::class,
             ProjectRequests::class,
             ProjectTickets::class,
@@ -82,7 +80,6 @@ class ProjectResource extends Resource
         $groups = [
             ManageProjectPrd::getNavigationLabel() => 'PRD',
             ProjectDiscussion::getNavigationLabel() => 'PRD',
-            ProjectPrdAssistant::getNavigationLabel() => 'PRD',
             ProjectRequests::getNavigationLabel() => 'Masukan klien',
             ProjectTickets::getNavigationLabel() => 'Masukan klien',
             ProjectAcceptance::getNavigationLabel() => 'Serah terima',
@@ -115,7 +112,6 @@ class ProjectResource extends Resource
             'index' => ListProjects::route('/'),
             'create' => CreateProject::route('/create'),
             'edit' => EditProject::route('/{record}/edit'),
-            'prd-assistant' => ProjectPrdAssistant::route('/{record}/prd/assistant'),
             'prd' => ManageProjectPrd::route('/{record}/prd'),
             'discussion' => ProjectDiscussion::route('/{record}/discussion'),
             'requests' => ProjectRequests::route('/{record}/requests'),
