@@ -163,4 +163,23 @@ class PrdCsvTest extends TestCase
         $this->assertSame(['Salah sandi'], $login->prdVariables()->pluck('name')->all());
         $this->assertSame(0, $version->prdScopeItems()->count() + $version->prdNfrs()->count());
     }
+
+    public function test_saving_with_features_closed_keeps_their_variables_and_values(): void
+    {
+        $this->actingAs(User::query()->where('email', 'superadmin@gmail.com')->firstOrFail());
+        Filament::setCurrentPanel('admin');
+        $version = $this->project->currentPrdVersion();
+        PrdCsv::import($version, (string) file_get_contents(PrdCsv::templatePath()));
+        $before = PrdCsv::export($version);
+        $login = $version->prdFeatures()->sole();
+
+        Livewire::test(ManageProjectPrd::class, ['record' => $this->project->getKey()])
+            ->assertSee('Login · 2 variabel · 4 nilai · 1 belum diputuskan')
+            ->assertDontSeeHtml('.prdValues.')
+            ->set("data.prdFeatures.record-{$login->getKey()}.title", 'Masuk')
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $this->assertSame(str_replace('Login', 'Masuk', $before), PrdCsv::export($version));
+    }
 }

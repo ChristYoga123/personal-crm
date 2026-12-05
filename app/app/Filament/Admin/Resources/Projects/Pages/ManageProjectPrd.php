@@ -75,6 +75,12 @@ class ManageProjectPrd extends Page
     public string $versionId;
 
     /**
+     * The one feature whose variables and values are loaded and shown; the others show only their summary, so the page
+     * stays small however large the PRD gets.
+     */
+    public ?string $openFeatureId = null;
+
+    /**
      * @var array<string, mixed>|null
      */
     public ?array $data = [];
@@ -97,6 +103,7 @@ class ManageProjectPrd extends Page
     protected function fillForm(): void
     {
         $version = $this->getVersion();
+        $this->featureSummaries = null;
 
         $this->form->record($version)->fill($version->attributesToArray());
     }
@@ -439,7 +446,22 @@ class ManageProjectPrd extends Page
                     ->collapsible()
                     ->cloneable()
                     ->addActionLabel('Tambah fitur')
-                    ->itemLabel(fn (array $state): ?string => $state['title'] ?? null)
+                    ->itemLabel(fn (array $state, ?string $key = null): ?string => $this->featureLabel($state, $key))
+                    ->extraItemActions([
+                        Action::make('toggleFeature')
+                            ->label(fn (array $arguments): string => ($arguments['item'] ?? null) === "record-{$this->openFeatureId}" ? 'Tutup variabel & nilai' : 'Buka variabel & nilai')
+                            ->tooltip(fn (array $arguments): string => ($arguments['item'] ?? null) === "record-{$this->openFeatureId}" ? 'Tutup variabel & nilai' : 'Buka variabel & nilai')
+                            ->icon(fn (array $arguments): Heroicon => ($arguments['item'] ?? null) === "record-{$this->openFeatureId}" ? Heroicon::OutlinedEyeSlash : Heroicon::OutlinedPencilSquare)
+                            ->color('primary')
+                            ->visible(fn (array $arguments): bool => str_starts_with((string) ($arguments['item'] ?? ''), 'record-'))
+                            ->action(function (array $arguments): void {
+                                $featureId = str((string) $arguments['item'])->after('record-')->toString();
+
+                                $this->saveCurrentForm();
+                                $this->openFeatureId = $this->openFeatureId === $featureId ? null : $featureId;
+                                $this->fillForm();
+                            }),
+                    ])
                     ->schema([
                         TextInput::make('title')
                             ->label('Judul fitur')
@@ -455,7 +477,8 @@ class ManageProjectPrd extends Page
                             ->visible(fn (): bool => $this->record->paymentTerms()->where('type', '!=', PaymentTermType::Dp)->exists()),
                         Repeater::make('prdVariables')
                             ->label('Variabel kemungkinan')
-                            ->relationship()
+                            ->visible(fn (?PrdFeature $record): bool => $this->isFeatureOpen($record))
+                            ->relationship(modifyQueryUsing: fn (Builder $query, ?PrdFeature $record): Builder => $this->isFeatureOpen($record) ? $query : $query->whereRaw('1 = 0'))
                             ->orderColumn('position')
                             ->defaultItems(0)
                             ->collapsible()
@@ -692,6 +715,45 @@ class ManageProjectPrd extends Page
         foreach ($version->prdFeatures()->with('prdVariables')->get() as $feature) {
             $feature->prdVariables->sortBy('position')->values()->each(fn (PrdVariable $variable, int $index) => $variable->updateQuietly(['position' => $index + 1]));
         }
+    }
+
+    /**
+     * New, unsaved features are edited in full; saved ones only when opened.
+     */
+    private function isFeatureOpen(?PrdFeature $feature): bool
+    {
+        return $feature === null || ! $feature->exists || $feature->getKey() === $this->openFeatureId;
+    }
+
+    /**
+     * @var array<string, array{variables: int, values: int, open: int}>|null
+     */
+    private ?array $featureSummaries = null;
+
+    /**
+     * @param  array<string, mixed>  $state
+     */
+    private function featureLabel(array $state, ?string $key): ?string
+    {
+        $title = $state['title'] ?? null;
+
+        if (! str_starts_with((string) $key, 'record-')) {
+            return $title;
+        }
+
+        $featureId = substr((string) $key, strlen('record-'));
+
+        $this->featureSummaries ??= PrdVariable::query()
+            ->whereIn('prd_feature_id', $this->getVersion()->prdFeatures()->select('id'))
+            ->withCount(['prdValues', 'prdValues as open_values_count' => fn (Builder $query): Builder => $query->whereNull('decision')->whereNull('exclusion_reason')])
+            ->get()
+            ->groupBy('prd_feature_id')
+            ->map(fn ($variables): array => ['variables' => $variables->count(), 'values' => (int) $variables->sum('prd_values_count'), 'open' => (int) $variables->sum('open_values_count')])
+            ->all();
+
+        $summary = $this->featureSummaries[$featureId] ?? ['variables' => 0, 'values' => 0, 'open' => 0];
+
+        return "{$title} · {$summary['variables']} variabel · {$summary['values']} nilai".($summary['open'] > 0 ? " · {$summary['open']} belum diputuskan" : '');
     }
 
     private function saveCurrentForm(): void

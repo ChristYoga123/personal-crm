@@ -271,7 +271,12 @@ class ProjectPrdTest extends TestCase
         $feature = $this->project->currentPrdVersion()->prdFeatures()->create(['title' => 'Unggah bukti', 'position' => 1]);
         $featurePath = 'data.prdFeatures.record-'.$feature->getKey();
 
-        $page = Livewire::test(ManageProjectPrd::class, ['record' => $this->project->getKey()])
+        $page = Livewire::test(ManageProjectPrd::class, ['record' => $this->project->getKey()]);
+        $this->assertEmpty($page->get("{$featurePath}.prdVariables"));
+
+        $page->call('mountAction', 'toggleFeature', ['item' => 'record-'.$feature->getKey()], ['schemaComponent' => 'form.prdFeatures'])
+            ->call('callMountedAction')
+            ->assertSet('openFeatureId', $feature->getKey())
             ->call('mountAction', 'add', [], ['schemaComponent' => "form.prdFeatures.record-{$feature->getKey()}.prdVariables"])
             ->call('callMountedAction');
 
